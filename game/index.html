@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ladderlight — a word-ladder game</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #101820; color: #eef4f0;
+    font-family: Georgia, 'Times New Roman', serif; }
+  #app { width: 1280px; margin: 0 auto; padding: 18px 28px 12px; }
+  header { display: flex; align-items: baseline; gap: 18px; border-bottom: 2px solid #2c4a3a; padding-bottom: 8px; }
+  h1 { margin: 0; font-size: 34px; letter-spacing: 2px; color: #ffd76a; }
+  h1 small { font-size: 15px; color: #9fc3ad; letter-spacing: 0; }
+  .hud { margin-left: auto; display: flex; gap: 22px; font-size: 19px; }
+  .hud b { color: #ffd76a; }
+  .hud .low { color: #ff8a7a; }
+  main { display: flex; gap: 26px; margin-top: 14px; }
+  #ladderPane { flex: 1; }
+  .row { display: flex; align-items: center; gap: 10px; margin: 7px 0; }
+  .tag { width: 92px; font-size: 14px; color: #9fc3ad; text-transform: uppercase; letter-spacing: 1px; }
+  .tiles { display: flex; gap: 6px; }
+  .tile { width: 52px; height: 52px; line-height: 52px; text-align: center; font-size: 30px; font-weight: bold;
+    text-transform: uppercase; border: 2px solid #3a5a48; border-radius: 8px; background: #18242c; color: #eef4f0; }
+  .tile.changed { background: #ffd76a; color: #1a1405; border-color: #ffd76a; }
+  .tile.target { background: #1e4d33; border-color: #57c785; }
+  .tile.input { border-color: #ffd76a; background: #24343d; }
+  .tile.leap { background: #7a5fd0; color: #fff; border-color: #b39df5; }
+  .gloss { font-size: 15px; color: #b9d2c2; font-style: italic; max-width: 430px; }
+  #side { width: 330px; background: #18242c; border: 1px solid #2c4a3a; border-radius: 10px; padding: 14px 16px; }
+  #side h2 { margin: 0 0 8px; font-size: 18px; color: #ffd76a; }
+  #side p { margin: 6px 0; font-size: 16px; line-height: 1.45; }
+  #side .clue { font-style: italic; color: #cfe6d8; }
+  #msg { min-height: 26px; font-size: 17px; margin: 10px 0 4px; color: #ffd76a; }
+  #msg.bad { color: #ff8a7a; }
+  #msg.good { color: #7be3a8; }
+  #keys { margin-top: 8px; }
+  .krow { display: flex; gap: 6px; justify-content: center; margin: 6px 0; }
+  .key { min-width: 46px; height: 46px; padding: 0 10px; font-size: 19px; font-family: inherit; font-weight: bold;
+    border: 1px solid #3a5a48; border-radius: 7px; background: #22303a; color: #eef4f0; cursor: pointer; }
+  .key:hover { background: #2e4552; }
+  .key.wide { min-width: 92px; font-size: 15px; }
+  .key.leapOn { background: #7a5fd0; border-color: #b39df5; }
+  #btns { display: flex; gap: 10px; margin-top: 10px; }
+  button.act { padding: 9px 16px; font-size: 16px; font-family: inherit; font-weight: bold; border-radius: 8px;
+    border: 1px solid #57c785; background: #1e4d33; color: #eef4f0; cursor: pointer; }
+  button.act:hover { background: #27603f; }
+  button.act:disabled { opacity: .45; cursor: default; }
+  #howto { position: fixed; inset: 0; background: rgba(8, 14, 18, .92); display: none;
+    align-items: center; justify-content: center; z-index: 10; }
+  #howto.open { display: flex; }
+  #howto .card { width: 760px; background: #16241d; border: 2px solid #ffd76a; border-radius: 14px; padding: 26px 34px; }
+  #howto h2 { margin: 0 0 6px; color: #ffd76a; font-size: 30px; }
+  #howto p, #howto li { font-size: 18px; line-height: 1.5; }
+  #howto ul { margin: 8px 0; padding-left: 22px; }
+  #howto .twist { color: #ffd76a; }
+  #end { text-align: center; padding: 26px 0 6px; }
+  #end h2 { color: #ffd76a; font-size: 32px; margin: 0 0 8px; }
+  #end p { font-size: 19px; margin: 6px 0; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>LADDERLIGHT <small>a word-ladder game</small></h1>
+    <div class="hud">
+      <span>TIME <b id="hudTime">90</b></span>
+      <span>SCORE <b id="hudScore">0</b></span>
+      <span>STEPS <b id="hudSteps">0</b> / PAR <b id="hudPar">–</b></span>
+    </div>
+  </header>
+  <main>
+    <div id="ladderPane">
+      <div id="ladder"></div>
+      <div id="msg" role="status"></div>
+      <div id="keys"></div>
+      <div id="btns">
+        <button class="act" id="btnSubmit">Submit ⏎</button>
+        <button class="act" id="btnLeap">Leap (Space) — change 2 letters, once</button>
+        <button class="act" id="btnHow">How to play (Esc)</button>
+        <button class="act" id="btnNew">New ladder</button>
+      </div>
+      <div id="end" hidden></div>
+    </div>
+    <aside id="side">
+      <h2>Your clue</h2>
+      <p>Climb from <b id="sideFrom"></b> to <b id="sideTo"></b>.</p>
+      <p class="clue" id="sideClue"></p>
+      <h2>Last word played</h2>
+      <p id="sideGloss">—</p>
+      <h2>Scoring</h2>
+      <p>+100 per rung · finish: +200 + 5 per second left · Leap: −50, once per round.</p>
+      <p>Beat par and the ladder glows gold.</p>
+    </aside>
+  </main>
+</div>
+<div id="howto" class="open">
+  <div class="card">
+    <h2>How to play Ladderlight</h2>
+    <p><b>Goal:</b> climb the word ladder from the start word to the target word.</p>
+    <ul>
+      <li><b>One rung at a time:</b> each new word changes <b>exactly one letter</b> of the word below it, and must be a real word.</li>
+      <li><b>The twist — Leap:</b> once per round, press <b>Space</b> to change <b>two letters</b> in a single step. It costs 50 points, but it can rescue a dead end.</li>
+      <li><b>Beat the clock:</b> 90 seconds. Finish fast for a time bonus; finish in par steps or fewer and the ladder glows gold.</li>
+      <li><b>Learn as you climb:</b> every word you play shows its meaning — the target's meaning is your clue.</li>
+    </ul>
+    <p><b>Controls:</b> type letters on your keyboard, <b>Enter</b> submits, <b>Backspace</b> erases, <b>Space</b> arms a Leap, <b>Esc</b> this panel. Mouse works too: tap the on-screen keys and buttons. New ladder from the button below the board.</p>
+    <p style="text-align:center"><button class="act" id="btnStart">Start climbing ⏎</button></p>
+  </div>
+</div>
+<p id="status" role="status" aria-live="polite"></p>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
